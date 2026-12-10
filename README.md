@@ -39,14 +39,14 @@ Open the Vite URL printed in the terminal (normally `http://localhost:5173`). Th
 
 ## Run the full local stack with Docker Compose
 
-Requires Docker Engine and the Compose plugin. Copy `.env.example` to `.env`, then run:
+The Compose stack is included, but **has not been run-verified in this workspace because Docker is not installed here**. On a machine with Docker Engine and the Compose plugin, the intended startup sequence is:
 
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
 
-Open `http://localhost:5173`. Compose starts the web editor, API, independent worker, PostgreSQL and Redis. Flow and execution data persist in the `postgres_data` volume. Stop the stack with `docker compose down`; add `-v` only when you intend to remove local database data.
+If that stack starts successfully, open `http://localhost:5173`. Compose is configured to start the web editor, API, independent worker, PostgreSQL and Redis; flow and execution data use the `postgres_data` volume. Stop with `docker compose down`; add `-v` only when you intend to remove local database data. The verified quick-start in this workspace is `npm run dev` above.
 
 ## Verify
 

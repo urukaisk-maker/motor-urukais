@@ -25,4 +25,4 @@ Flow graphs are currently linear DAGs: exactly one webhook, no cycles, one incom
 - Host quick-start (`npm run dev`): API uses in-memory storage and an inline execution queue; useful for UI/engine development, but state is lost on restart and there is no independent worker.
 - Docker Compose: PostgreSQL stores flows and executions; Redis + BullMQ distribute runs to the separate worker service.
 
-Automatic retries are disabled (`attempts: 1`). The execution record preserves node-level results after failure. Any future manual retry must create a new execution and must warn that external HTTP side effects can happen more than once unless the receiver provides idempotency.
+Automatic queue retries are disabled (`attempts: 1`). The execution record preserves node-level results after failure. `POST /api/executions/:id/retry` is an explicit manual operation that creates a new execution from the original snapshot and payload; it warns that external HTTP side effects can happen more than once unless the receiver provides idempotency.
