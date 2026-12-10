@@ -1,22 +1,22 @@
-# Security notes and MVP limits
+# Seguridad y límites del MVP
 
-This project is an educational MVP, not a hardened multi-tenant automation service. Do not expose it to untrusted users or the public internet without additional review.
+Flux es un proyecto educativo, no un servicio multiusuario reforzado. No lo expongas a usuarios no confiables ni a Internet sin una revisión adicional.
 
-## Outbound HTTP / SSRF
+## Solicitudes HTTP salientes y SSRF
 
-The runtime accepts only credential-free HTTP(S) URLs, blocks localhost and common private/reserved address ranges after DNS resolution, disallows redirects, applies a 10-second timeout, and returns bounded error text. This is a defense-in-depth baseline, not a complete SSRF guarantee: DNS can change between validation and connection (DNS rebinding), and the current URL editor has no host allowlist. Production deployments should pin resolved addresses in the connection layer, enforce network egress policy outside the process, and preferably allowlist destinations. Do not run this service where workers can reach cloud metadata, control planes, or internal admin services.
+El runtime solo admite URLs HTTP(S) sin credenciales incrustadas, bloquea localhost y rangos privados/reservados conocidos tras resolver DNS, desactiva redirecciones, aplica un límite de 10 segundos y acota el texto de error. Son medidas iniciales de defensa en profundidad, no una garantía completa contra SSRF: DNS puede cambiar entre la validación y la conexión (DNS rebinding), y el editor todavía no aplica una lista de destinos permitidos. Para producción, fija las direcciones resueltas en la capa de conexión, aplica políticas de salida de red fuera del proceso y, preferiblemente, permite solo destinos aprobados. No ejecutes workers en una red que permita alcanzar metadatos de nube, planos de control o servicios administrativos internos.
 
-## Secrets and authentication
+## Secretos y autenticación
 
-The MVP has no user authentication, tenant isolation, credential vault, or encrypted secret storage. Do not put secrets in flow JSON, node output, request bodies, logs, or examples. Add authenticated authorization before exposing webhook management or execution history. If stored credentials are added, encrypt them with a key managed outside PostgreSQL (for example a cloud KMS or injected secret), redact them from logs/results, and define key rotation.
+El MVP no tiene autenticación, aislamiento entre usuarios, almacén de credenciales ni cifrado de secretos. No pongas secretos en las definiciones de flujo, salidas de nodos, cuerpos de petición, registros ni ejemplos. Antes de exponer la gestión de webhooks o el historial, añade autenticación y autorización. Si se incorporan credenciales, cífralas con una clave gestionada fuera de PostgreSQL (por ejemplo, mediante un KMS o un secreto inyectado), ocúltalas de registros/resultados y define un proceso de rotación.
 
-## Duplicate side effects and retries
+## Efectos duplicados y reintentos
 
-The queue is configured for one attempt. HTTP nodes may still be delivered more than once if a client repeats a webhook call or a worker loses its acknowledgement after the external side effect. Flux cannot guarantee exactly-once effects. Use an idempotency key supported by the destination, and treat each run ID as an audit identifier. Manual retry is available only for failed runs and creates a new execution from the original saved flow/payload; it may repeat external side effects. Use this operation deliberately.
+La cola está configurada para un intento. Aun así, un cliente puede repetir un webhook o un worker puede perder su confirmación después de realizar el efecto externo; por tanto, una petición HTTP puede entregarse más de una vez. Flux no garantiza efectos exactamente una vez. Usa una clave de idempotencia si el destino la admite y trata el ID de ejecución como identificador de auditoría. El reintento manual solo está disponible para ejecuciones fallidas y crea una ejecución nueva con el flujo y la carga originales; puede repetir efectos externos. Úsalo con cuidado.
 
-## Other operational safeguards
+## Otras medidas operativas
 
-- Restrict `CORS_ORIGIN` in shared deployments; host development intentionally permits local preview origins.
-- Add webhook authentication/signatures, request-size and per-flow rate limits, tenant quotas, audit logs and retention limits before production use.
-- Treat Redis and PostgreSQL as trusted private services; use TLS/authentication and managed secrets in hosted deployments.
-- Code execution, branching, subflows, arbitrary headers, and credential management are out of MVP scope.
+- Restringe `CORS_ORIGIN` en despliegues compartidos. El modo local de desarrollo permite orígenes de vista previa.
+- Añade firmas/autenticación de webhook, límites de tamaño y de frecuencia por flujo, cuotas por usuario, registros de auditoría y límites de retención antes de producción.
+- Trata Redis y PostgreSQL como servicios privados de confianza; en entornos alojados, usa TLS, autenticación y secretos gestionados.
+- La ejecución de código, las ramas, los subflujos, los encabezados arbitrarios y la gestión de credenciales quedan fuera del alcance del MVP.

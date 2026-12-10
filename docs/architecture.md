@@ -1,30 +1,30 @@
-# Architecture
+# Arquitectura
 
-Flux is a small TypeScript monorepo for visual, sequential automations. The initial scope is deliberately limited to one webhook trigger followed by transformation nodes and HTTP request nodes. Graph branches, subflows and user-supplied code are not supported.
+Flux es un monorepo pequeño en TypeScript para automatizaciones visuales y secuenciales. El alcance inicial se limita a un disparador webhook, seguido de nodos de transformación y solicitudes HTTP. No se admiten ramas, subflujos ni código proporcionado por el usuario.
 
-## Components
+## Componentes
 
-- `apps/web`: React + Vite visual editor and execution history. Browser requests use relative `/api` URLs; Vite proxies those to the API.
-- `apps/api`: Fastify endpoints for flow definitions, inbound webhook events and execution queries. It validates definitions before saving or triggering a run.
-- `apps/worker`: BullMQ consumer. Queue messages contain execution IDs; payloads and intermediate results live in the store.
-- `packages/engine`: dependency-light graph validator and sequential interpreter. Unit tests run without PostgreSQL, Redis, browser or network access.
-- `packages/runtime`: worker orchestration and guarded outbound HTTP requests.
-- `packages/store`: PostgreSQL-backed persistence when `DATABASE_URL` is configured; an in-memory adapter is used only by the host `npm run dev` quick-start.
+- `apps/web`: editor visual e historial de ejecuciones en React + Vite. El navegador usa rutas relativas `/api`; Vite las redirige a la API.
+- `apps/api`: API Fastify para definiciones de flujos, recepción de webhooks y consulta de ejecuciones. Valida los flujos antes de guardarlos o ejecutarlos.
+- `apps/worker`: consumidor BullMQ. La cola transporta IDs de ejecución; las cargas y resultados parciales se guardan en el almacén.
+- `packages/engine`: validador de grafos e intérprete secuencial con pocas dependencias. Sus pruebas no necesitan PostgreSQL, Redis, navegador ni red.
+- `packages/runtime`: coordinación de ejecuciones y solicitudes HTTP salientes con controles iniciales.
+- `packages/store`: persistencia PostgreSQL cuando se configura `DATABASE_URL`; el modo rápido `npm run dev` usa un adaptador en memoria.
 
-## Execution lifecycle
+## Ciclo de ejecución
 
-1. A client sends JSON to `POST /api/webhooks/:flowId`.
-2. The API rejects inactive or invalid flows, persists a `queued` execution and enqueues its ID in Redis.
-3. The worker marks the run `running`, records each node's started/completed state and output, then writes `succeeded` or `failed`.
-4. The UI polls `GET /api/executions` and `GET /api/executions/:id` to display progress and partial results.
+1. Un cliente envía JSON a `POST /api/webhooks/:flowId`.
+2. La API rechaza flujos inactivos o no válidos, guarda una ejecución en estado `queued` y añade su ID a Redis.
+3. El worker marca la ejecución como `running`, registra el inicio, resultado y salida de cada nodo y, al final, guarda `succeeded` o `failed`.
+4. La interfaz consulta `GET /api/executions` y `GET /api/executions/:id` para mostrar el progreso y los resultados parciales.
 
-Flow graphs are currently linear DAGs: exactly one webhook, no cycles, one incoming edge per non-trigger node, and at most one outgoing edge per node. Transform expressions only interpolate `{{path.to.value}}`; they do not evaluate JavaScript. The API stores an immutable flow snapshot with every execution, so edits made after enqueue do not change a queued run.
+Los flujos son actualmente grafos acíclicos lineales: exactamente un webhook, sin ciclos, una conexión entrante por nodo posterior y como máximo una conexión saliente por nodo. Las expresiones de transformación solo interpolan `{{path.to.value}}`; no ejecutan JavaScript. La API guarda una instantánea del flujo en cada ejecución, por lo que los cambios posteriores no alteran una ejecución ya encolada.
 
-## Local modes
+## Modos locales
 
-- Host quick-start (`npm run dev`): API uses in-memory storage and an inline execution queue; useful for UI/engine development, but state is lost on restart and there is no independent worker.
-- Docker Compose: PostgreSQL stores flows and executions; Redis + BullMQ distribute runs to the separate worker service.
+- Inicio rápido en el host (`npm run dev`): la API usa almacenamiento en memoria y una cola integrada para desarrollo. Los datos se pierden al reiniciar y no hay un worker independiente.
+- Docker Compose: PostgreSQL guarda flujos y ejecuciones; Redis y BullMQ distribuyen los trabajos al worker independiente.
 
-The GitHub Actions `compose-smoke` job builds this stack on a Docker-enabled runner, sends a webhook-only flow through Redis and the worker, tears down and recreates the full Compose stack without deleting volumes, and verifies the saved flow and execution remain available.
+El job `compose-smoke` de GitHub Actions construye este stack en un runner con Docker, envía un flujo de un solo webhook a través de Redis y del worker, detiene y recrea todos los servicios sin borrar los volúmenes y comprueba que el flujo y la ejecución sigan disponibles.
 
-Automatic queue retries are disabled (`attempts: 1`). The execution record preserves node-level results after failure. `POST /api/executions/:id/retry` is an explicit manual operation that creates a new execution from the original snapshot and payload; it warns that external HTTP side effects can happen more than once unless the receiver provides idempotency.
+Los reintentos automáticos de la cola están desactivados (`attempts: 1`). Se conservan los resultados de cada nodo si una ejecución falla. `POST /api/executions/:id/retry` permite un reintento manual explícito: crea una ejecución nueva con la instantánea y la carga originales y avisa que los efectos externos HTTP podrían repetirse si el servicio receptor no admite idempotencia.

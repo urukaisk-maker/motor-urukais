@@ -18,31 +18,31 @@ const nodeTypes = new Set<NodeType>(["webhook", "transform", "http"]);
 export function validateFlow(flow: Pick<FlowDefinition, "nodes" | "edges">): string[] {
   const errors: string[] = [];
   const ids = new Set<string>();
-  if (!Array.isArray(flow.nodes) || flow.nodes.length === 0) return ["A flow must contain at least one node."];
+  if (!Array.isArray(flow.nodes) || flow.nodes.length === 0) return ["Cada flujo debe contener al menos un nodo."];
   for (const node of flow.nodes) {
-    if (!node.id?.trim()) errors.push("Every node needs a non-empty id.");
-    else if (ids.has(node.id)) errors.push(`Duplicate node id: ${node.id}.`);
+    if (!node.id?.trim()) errors.push("Cada nodo debe tener un ID no vacío.");
+    else if (ids.has(node.id)) errors.push(`El ID del nodo está duplicado: ${node.id}.`);
     ids.add(node.id);
-    if (!nodeTypes.has(node.type)) errors.push(`Node ${node.id} has an unsupported type.`);
-    if (!node.name?.trim()) errors.push(`Node ${node.id} needs a name.`);
+    if (!nodeTypes.has(node.type)) errors.push(`El nodo ${node.id} tiene un tipo no admitido.`);
+    if (!node.name?.trim()) errors.push(`El nodo ${node.id} necesita un nombre.`);
   }
   const starts = flow.nodes.filter((node) => node.type === "webhook");
-  if (starts.length !== 1) errors.push("A flow must contain exactly one webhook trigger.");
+  if (starts.length !== 1) errors.push("Cada flujo debe tener exactamente un disparador webhook.");
   const indegree = new Map(flow.nodes.map((node) => [node.id, 0]));
   const adjacency = new Map(flow.nodes.map((node) => [node.id, [] as string[]]));
   const edgeKeys = new Set<string>();
   for (const edge of flow.edges ?? []) {
-    if (!ids.has(edge.source) || !ids.has(edge.target)) { errors.push(`Edge references an unknown node: ${edge.source} → ${edge.target}.`); continue; }
-    if (edge.source === edge.target) { errors.push(`Node ${edge.source} cannot connect to itself.`); continue; }
+    if (!ids.has(edge.source) || !ids.has(edge.target)) { errors.push(`La conexión hace referencia a un nodo desconocido: ${edge.source} → ${edge.target}.`); continue; }
+    if (edge.source === edge.target) { errors.push(`El nodo ${edge.source} no puede conectarse consigo mismo.`); continue; }
     const key = `${edge.source}->${edge.target}`;
-    if (edgeKeys.has(key)) { errors.push(`Duplicate edge: ${key}.`); continue; }
+    if (edgeKeys.has(key)) { errors.push(`La conexión está duplicada: ${key}.`); continue; }
     edgeKeys.add(key);
     adjacency.get(edge.source)!.push(edge.target);
     indegree.set(edge.target, indegree.get(edge.target)! + 1);
   }
-  if (starts[0] && indegree.get(starts[0].id) !== 0) errors.push("The webhook trigger cannot have incoming connections.");
+  if (starts[0] && indegree.get(starts[0].id) !== 0) errors.push("El disparador webhook no puede tener conexiones entrantes.");
   for (const node of flow.nodes) {
-    if ((adjacency.get(node.id)?.length ?? 0) > 1) errors.push(`Node ${node.name} has multiple outgoing connections; branching is not supported.`);
+    if ((adjacency.get(node.id)?.length ?? 0) > 1) errors.push(`El nodo ${node.name} tiene varias conexiones salientes; las ramas no están admitidas.`);
   }
   const reachable = new Set<string>();
   const pending = starts[0] ? [starts[0].id] : [];
@@ -52,9 +52,9 @@ export function validateFlow(flow: Pick<FlowDefinition, "nodes" | "edges">): str
     reachable.add(id);
     pending.push(...(adjacency.get(id) ?? []));
   }
-  for (const node of flow.nodes) if (!reachable.has(node.id)) errors.push(`Node ${node.name} is not reachable from the webhook trigger.`);
+  for (const node of flow.nodes) if (!reachable.has(node.id)) errors.push(`No se puede llegar al nodo ${node.name} desde el disparador webhook.`);
   for (const node of flow.nodes.filter((item) => item.type !== "webhook")) {
-    if (indegree.get(node.id) !== 1) errors.push(`Node ${node.name} must have exactly one incoming connection.`);
+    if (indegree.get(node.id) !== 1) errors.push(`El nodo ${node.name} debe tener exactamente una conexión entrante.`);
   }
   const queue = [...indegree].filter(([, degree]) => degree === 0).map(([id]) => id);
   let visited = 0;
@@ -65,7 +65,7 @@ export function validateFlow(flow: Pick<FlowDefinition, "nodes" | "edges">): str
       if (degree === 0) queue.push(target);
     }
   }
-  if (visited !== flow.nodes.length) errors.push("The flow contains a cycle or disconnected nodes.");
+  if (visited !== flow.nodes.length) errors.push("El flujo contiene un ciclo o nodos desconectados.");
   return [...new Set(errors)];
 }
 
@@ -87,13 +87,13 @@ async function defaultHttpRequest(request: HttpRequest): Promise<unknown> {
   const text = await response.text();
   let data: unknown = text;
   try { data = text ? JSON.parse(text) : null; } catch { /* Keep non-JSON responses as text. */ }
-  if (!response.ok) throw new Error(`HTTP ${response.status}: ${typeof data === "string" ? data.slice(0, 300) : JSON.stringify(data).slice(0, 300)}`);
+  if (!response.ok) throw new Error(`La solicitud HTTP devolvió ${response.status}: ${typeof data === "string" ? data.slice(0, 300) : JSON.stringify(data).slice(0, 300)}`);
   return { status: response.status, body: data };
 }
 
 export async function executeFlow(flow: FlowDefinition, payload: unknown, options: RunOptions = {}): Promise<{ output: unknown; results: NodeResult[] }> {
   const errors = validateFlow(flow);
-  if (errors.length) throw new Error(`Invalid flow: ${errors.join(" ")}`);
+  if (errors.length) throw new Error(`Flujo no válido: ${errors.join(" ")}`);
   const byId = new Map(flow.nodes.map((node) => [node.id, node]));
   const next = new Map(flow.edges.map((edge) => [edge.source, edge.target]));
   let current = flow.nodes.find((node) => node.type === "webhook")!;
@@ -105,13 +105,13 @@ export async function executeFlow(flow: FlowDefinition, payload: unknown, option
     try {
       if (current.type === "transform") {
         const mapping = current.config?.mapping;
-        if (!mapping || typeof mapping !== "object" || Array.isArray(mapping)) throw new Error("Transform node requires a mapping object.");
+        if (!mapping || typeof mapping !== "object" || Array.isArray(mapping)) throw new Error("El nodo de transformación necesita un objeto de mapeo.");
         value = resolveTemplate(mapping, value);
       } else if (current.type === "http") {
         const url = resolveTemplate(current.config?.url, value);
-        if (typeof url !== "string" || !url) throw new Error("HTTP node requires a URL.");
+        if (typeof url !== "string" || !url) throw new Error("El nodo de solicitud HTTP necesita una URL.");
         const method = String(current.config?.method ?? "POST").toUpperCase();
-        if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)) throw new Error(`Unsupported HTTP method: ${method}.`);
+        if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)) throw new Error(`El método HTTP no está admitido: ${method}.`);
         const headers = (resolveTemplate(current.config?.headers ?? {}, value) as Record<string, string>);
         const body = method === "GET" ? undefined : resolveTemplate(current.config?.body ?? value, value);
         value = await (options.httpRequest ?? defaultHttpRequest)({ url, method, headers, body });
