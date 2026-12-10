@@ -67,6 +67,8 @@ docker compose down
 
 Para eliminar también los volúmenes y los datos locales de prueba, usa `docker compose down -v`.
 
+Para un VPS privado, usa la configuración separada de producción en [`docs/deploy-private-vps.md`](docs/deploy-private-vps.md). Publica el editor solo en la interfaz local del servidor y accede mediante un túnel SSH; Flux todavía no está preparado para exponerse a Internet.
+
 La sandbox de desarrollo donde se preparó este README no tiene Docker instalado, por lo que aquí no se pudo arrancar Compose manualmente. En cambio, el workflow de GitHub Actions **sí valida Compose en un runner con Docker**: construye el stack, ejecuta un flujo webhook a través de Redis y el worker, baja y recrea los servicios sin borrar los volúmenes y comprueba que los datos persistan.
 
 ## Comprobaciones
