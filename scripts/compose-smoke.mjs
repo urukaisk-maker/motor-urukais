@@ -34,7 +34,7 @@ async function main() {
     const response = await fetch(web, { signal: AbortSignal.timeout(5_000) });
     return response.status === 200 ? response : null;
   });
-  assert.match(await home.text(), /Flux — Workflow studio/);
+  assert.match(await home.text(), /Flux — Estudio de flujos/);
   console.info("Web editor is responding; creating a webhook-only flow.");
 
   phase = "saving workflow to PostgreSQL";
