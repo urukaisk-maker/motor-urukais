@@ -1,0 +1,66 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-flux}
+      POSTGRES_USER: ${POSTGRES_USER:-flux}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-flux_local_dev}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-flux} -d ${POSTGRES_DB:-flux}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: .
+    command: npm run dev --workspace @flux/api
+    environment:
+      API_PORT: 4000
+      DATABASE_URL: postgres://${POSTGRES_USER:-flux}:${POSTGRES_PASSWORD:-flux_local_dev}@postgres:5432/${POSTGRES_DB:-flux}
+      REDIS_URL: redis://redis:6379
+      CORS_ORIGIN: http://localhost:${WEB_PORT:-5173}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports: ["4000:4000"]
+    restart: unless-stopped
+
+  worker:
+    build: .
+    command: npm run dev --workspace @flux/worker
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-flux}:${POSTGRES_PASSWORD:-flux_local_dev}@postgres:5432/${POSTGRES_DB:-flux}
+      REDIS_URL: redis://redis:6379
+      WORKER_CONCURRENCY: 4
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  web:
+    build: .
+    command: npm run dev --workspace @flux/web -- --host 0.0.0.0
+    environment:
+      VITE_API_TARGET: http://api:4000
+    depends_on: [api]
+    ports: ["${WEB_PORT:-5173}:5173"]
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:

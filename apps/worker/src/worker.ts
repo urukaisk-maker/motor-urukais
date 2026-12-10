@@ -1,0 +1,14 @@
+import { Worker } from "bullmq";
+import { Redis } from "ioredis";
+import { createStore } from "@flux/store";
+import { processExecution } from "@flux/runtime";
+const redisUrl = process.env.REDIS_URL;
+const databaseUrl = process.env.DATABASE_URL;
+if (!redisUrl || !databaseUrl) throw new Error("Worker requires REDIS_URL and DATABASE_URL.");
+const connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
+const store = createStore(databaseUrl);
+await store.init();
+const worker = new Worker("flow-runs", async (job) => processExecution(store, job.data.executionId), { connection, concurrency: Number(process.env.WORKER_CONCURRENCY ?? 4) });
+worker.on("failed", (job, error) => console.error(`Job ${job?.id ?? "unknown"} failed:`, error));
+console.info("Flux worker listening for flow-runs jobs.");
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, async () => { await worker.close(); await connection.quit(); await store.close(); process.exit(0); });

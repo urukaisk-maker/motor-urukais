@@ -1,0 +1,10 @@
+{
+  "name": "@flux/runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./dist/index.js",
+  "scripts": { "build": "tsc -p tsconfig.json", "typecheck": "tsc --noEmit -p tsconfig.json", "test": "tsx --test test/*.test.ts" },
+  "devDependencies": { "tsx": "^4.19.2" },
+  "dependencies": { "@flux/engine": "0.1.0", "@flux/store": "0.1.0" }
+}
