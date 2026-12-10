@@ -23,9 +23,13 @@ async function waitFor(description, fn, timeout = 90_000) {
 }
 
 await waitFor("API health", async () => (await getJson("/health")).status === "ok");
-const home = await fetch(web, { signal: AbortSignal.timeout(5_000) });
-assert.equal(home.status, 200, "Vite web service should serve the editor");
+console.info("API is healthy; waiting for the web editor.");
+const home = await waitFor("Vite web editor", async () => {
+  const response = await fetch(web, { signal: AbortSignal.timeout(5_000) });
+  return response.status === 200 ? response : null;
+});
 assert.match(await home.text(), /Flux — Workflow studio/);
+console.info("Web editor is responding; creating a webhook-only flow.");
 
 const flowId = `compose-smoke-${Date.now()}`;
 const flow = {
@@ -47,7 +51,7 @@ const completed = await waitFor("BullMQ worker execution", async () => {
   return run.status === "succeeded" ? run : null;
 });
 assert.deepEqual(completed.output, payload, "Worker should preserve the webhook payload through the execution");
-console.info(`Execution ${executionId} completed through the Redis worker.`);
+console.info(`Execution ${executionId} completed through the Redis worker; restarting PostgreSQL to check volume persistence.`);
 
 execFileSync("docker", ["compose", "restart", "postgres"], { stdio: "inherit" });
 await waitFor("PostgreSQL recovery and persisted flow", async () => {
@@ -56,6 +60,7 @@ await waitFor("PostgreSQL recovery and persisted flow", async () => {
   const stored = await response.json();
   return stored.id === flowId;
 });
+console.info("Flow is readable after the database restart; restarting API and worker next.");
 execFileSync("docker", ["compose", "restart", "api", "worker"], { stdio: "inherit" });
 await waitFor("API after restart", async () => (await getJson("/health")).status === "ok");
 const persistedFlow = await getJson(`/api/flows/${flowId}`);
