@@ -39,7 +39,7 @@ Open the Vite URL printed in the terminal (normally `http://localhost:5173`). Th
 
 ## Run the full local stack with Docker Compose
 
-The Compose stack is included, but **has not been run-verified in this workspace because Docker is not installed here**. On a machine with Docker Engine and the Compose plugin, the intended startup sequence is:
+The Compose stack is included. This workspace has no Docker binary, so the stack cannot be run interactively here; the GitHub Actions `compose-smoke` job validates the Compose config and runs the full stack on a Docker-enabled runner for each push and pull request. On a machine with Docker Engine and the Compose plugin, the startup sequence is:
 
 ```bash
 cp .env.example .env
