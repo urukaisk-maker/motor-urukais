@@ -18,7 +18,7 @@ test("retry endpoint creates a fresh run from the failed run's immutable inputs"
     const response = await app.inject({ method: "POST", url: "/api/executions/failed-run/retry" });
     assert.equal(response.statusCode, 202);
     const body = response.json() as { executionId: string; retryOf: string; warning: string };
-    assert.equal(body.retryOf, "failed-run"); assert.match(body.warning, /may be repeated/);
+    assert.equal(body.retryOf, "failed-run"); assert.match(body.warning, /podría repetirse/);
     const retry = await store.getExecution(body.executionId);
     assert.equal(retry?.status, "queued"); assert.deepEqual(retry?.payload, { order: { id: "OR-1" } });
     assert.equal(retry?.flowSnapshot.id, sampleFlow.id); assert.deepEqual(retry?.results, []);

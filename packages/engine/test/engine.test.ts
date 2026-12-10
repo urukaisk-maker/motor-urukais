@@ -14,11 +14,11 @@ const sample: FlowDefinition = {
 test("validates the example graph", () => assert.deepEqual(validateFlow(sample), []));
 test("rejects cycles and unconnected nodes", () => {
   const invalid = { ...sample, edges: [...sample.edges, { source: "send", target: "shape" }] };
-  assert.ok(validateFlow(invalid).some((error) => error.includes("cycle")));
+  assert.ok(validateFlow(invalid).some((error) => error.includes("ciclo")));
 });
 test("rejects branching because the MVP executor is sequential", () => {
   const invalid = { ...sample, nodes: [...sample.nodes, { id: "extra", type: "http" as const, name: "Second request" }], edges: [...sample.edges, { source: "shape", target: "extra" }] };
-  assert.ok(validateFlow(invalid).some((error) => error.includes("branching is not supported")));
+  assert.ok(validateFlow(invalid).some((error) => error.includes("ramas no están admitidas")));
 });
 test("runs sequentially and stores intermediate results without making a network call", async () => {
   const results: string[] = [];

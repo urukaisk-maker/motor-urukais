@@ -6,5 +6,5 @@ import { sampleFlow } from "../src/sample-flow.js";
 test("sample flow satisfies the engine contract", () => assert.deepEqual(validateFlow(sampleFlow), []));
 test("rejects an unknown edge target", () => {
   const invalid = { ...sampleFlow, edges: [{ source: "webhook", target: "missing" }] };
-  assert.ok(validateFlow(invalid).some((error) => error.includes("unknown node")));
+  assert.ok(validateFlow(invalid).some((error) => error.includes("nodo desconocido")));
 });
