@@ -55,29 +55,24 @@ async function main() {
     return run.status === "succeeded" ? run : null;
   });
   assert.deepEqual(completed.output, payload, "Worker should preserve the webhook payload through the execution");
-  console.info(`Execution ${executionId} completed through the Redis worker; restarting PostgreSQL to check volume persistence.`);
+  console.info(`Execution ${executionId} completed through the Redis worker; restarting the full stack to check volume persistence.`);
 
-  phase = "PostgreSQL restart and volume persistence";
-  execFileSync("docker", ["compose", "restart", "postgres"], { stdio: "inherit" });
-  await waitFor("PostgreSQL recovery and persisted flow", async () => {
-    const response = await fetch(`${api}/api/flows/${flowId}`, { signal: AbortSignal.timeout(3_000) });
-    if (!response.ok) return false;
-    const stored = await response.json();
-    return stored.id === flowId;
+  phase = "full stack shutdown and persistent-volume restart";
+  execFileSync("docker", ["compose", "down"], { stdio: "inherit" });
+  execFileSync("docker", ["compose", "up", "-d", "--build"], { stdio: "inherit" });
+  await waitFor("API after full stack restart", async () => (await getJson("/health")).status === "ok");
+  await waitFor("web editor after full stack restart", async () => {
+    const response = await fetch(web, { signal: AbortSignal.timeout(5_000) });
+    return response.status === 200;
   });
-  console.info("Flow is readable after the database restart; restarting API and worker next.");
-
-  phase = "API and worker restart recovery";
-  execFileSync("docker", ["compose", "restart", "api", "worker"], { stdio: "inherit" });
-  await waitFor("API after restart", async () => (await getJson("/health")).status === "ok");
 
   phase = "persisted flow and execution verification";
   const persistedFlow = await getJson(`/api/flows/${flowId}`);
   const persistedRun = await getJson(`/api/executions/${executionId}`);
-  assert.equal(persistedFlow.id, flowId, "Flow should persist after PostgreSQL/API/worker restarts");
-  assert.equal(persistedRun.status, "succeeded", "Execution should persist after restarts");
+  assert.equal(persistedFlow.id, flowId, "Flow should persist after a full Compose shutdown/recreate");
+  assert.equal(persistedRun.status, "succeeded", "Execution should persist after a full Compose shutdown/recreate");
   assert.deepEqual(persistedRun.output, payload);
-  console.info("Compose smoke test passed: web, API, Redis queue, worker, PostgreSQL, and persisted run state survived restarts.");
+  console.info("Compose smoke test passed: web, API, Redis queue, worker, PostgreSQL, and persisted run state survived a full stack restart.");
 }
 
 main().catch((error) => {

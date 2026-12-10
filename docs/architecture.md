@@ -25,6 +25,6 @@ Flow graphs are currently linear DAGs: exactly one webhook, no cycles, one incom
 - Host quick-start (`npm run dev`): API uses in-memory storage and an inline execution queue; useful for UI/engine development, but state is lost on restart and there is no independent worker.
 - Docker Compose: PostgreSQL stores flows and executions; Redis + BullMQ distribute runs to the separate worker service.
 
-The GitHub Actions `compose-smoke` job builds this stack on a Docker-enabled runner, sends a webhook-only flow through Redis and the worker, restarts PostgreSQL/API/worker, and verifies the saved flow and execution remain available.
+The GitHub Actions `compose-smoke` job builds this stack on a Docker-enabled runner, sends a webhook-only flow through Redis and the worker, tears down and recreates the full Compose stack without deleting volumes, and verifies the saved flow and execution remain available.
 
 Automatic queue retries are disabled (`attempts: 1`). The execution record preserves node-level results after failure. `POST /api/executions/:id/retry` is an explicit manual operation that creates a new execution from the original snapshot and payload; it warns that external HTTP side effects can happen more than once unless the receiver provides idempotency.
