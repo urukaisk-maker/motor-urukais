@@ -46,8 +46,9 @@ async function main() {
   phase = "enqueueing and executing webhook through Redis/worker";
   const payload = { smoke: true, nonce: flowId };
   const trigger = await fetch(`${api}/api/webhooks/${flowId}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
-  assert.equal(trigger.status, 202, `Webhook enqueue failed: ${await trigger.text()}`);
-  const { executionId } = await trigger.json();
+  const triggerBody = await trigger.json();
+  assert.equal(trigger.status, 202, `Webhook enqueue failed: ${JSON.stringify(triggerBody)}`);
+  const { executionId } = triggerBody;
   const completed = await waitFor("BullMQ worker execution", async () => {
     const run = await getJson(`/api/executions/${executionId}`);
     if (run.status === "failed") throw new Error(`Execution failed: ${run.error}`);
